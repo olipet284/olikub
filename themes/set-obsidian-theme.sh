@@ -1,10 +1,12 @@
 #!/bin/bash
 
 # Obsidian has no system-wide theme file. Olikub installs one theme named
-# "Olikub" into every vault and points the vault at it. The active theme's CSS
-# is copied to a shared directory once, and each vault's
-# .obsidian/themes/Olikub links to that directory, so switching theme rewrites
-# a single file.
+# "Olikub" into every vault and points the vault at it.
+#
+# The theme is written into each vault's own `.obsidian/themes/Olikub/` rather
+# than linked in from a shared directory: Obsidian only reloads a theme when a
+# file changes inside the vault, so a theme linked in from outside the vault is
+# never watched and a switch would not show until Obsidian restarted.
 #
 # The per-theme hook sets OLIKUB_OBSIDIAN_CSS and sources this file.
 
@@ -20,30 +22,9 @@ if [[ ! -d $OBSIDIAN_CONFIG_DIR ]] && ! command -v obsidian &>/dev/null; then
   return 0
 fi
 
-OBSIDIAN_THEME_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/olikub/obsidian"
-OBSIDIAN_THEME_MANIFEST="$OBSIDIAN_THEME_DIR/manifest.json"
-OBSIDIAN_THEME_CSS="$OBSIDIAN_THEME_DIR/theme.css"
-
-mkdir -p "$OBSIDIAN_THEME_DIR" || {
-  printf 'Cannot create %s\n' "$OBSIDIAN_THEME_DIR" >&2
-  return 1
-}
-
-cat >"$OBSIDIAN_THEME_MANIFEST" <<'EOF'
-{
-  "name": "Olikub",
-  "version": "1.0.0",
-  "minAppVersion": "0.16.0",
-  "description": "Automatically follows your current Olikub system theme",
-  "author": "Olikub",
-  "authorUrl": "https://github.com/olipet284/olikub"
-}
-EOF
-
-cp "$OLIKUB_OBSIDIAN_CSS" "$OBSIDIAN_THEME_CSS" || {
-  printf 'Cannot write %s\n' "$OBSIDIAN_THEME_CSS" >&2
-  return 1
-}
+# Where an older Olikub kept the shared theme. A vault still linked to it is
+# replaced with a real directory below.
+OBSIDIAN_LEGACY_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/olikub/obsidian"
 
 # Print every vault Olikub should theme: the vaults Obsidian has registered,
 # plus any listed in ~/.config/olikub/obsidian-vaults.
@@ -74,6 +55,49 @@ olikub_obsidian_vaults() {
   fi
 }
 
+# Write the theme into a vault. A directory Olikub did not create is left
+# alone; a directory Olikub linked in from its old shared location is replaced
+# with a real one.
+olikub_obsidian_theme() {
+  local vault=$1 themes="$1/.obsidian/themes" dir="$1/.obsidian/themes/Olikub"
+
+  mkdir -p "$themes" || return 1
+
+  if [[ -L $dir ]]; then
+    if [[ "$(readlink "$dir")" != "$OBSIDIAN_LEGACY_DIR" ]]; then
+      printf 'Leaving existing theme in place: %s\n' "$dir" >&2
+      return 0
+    fi
+    rm -f -- "$dir" || return 1
+  elif [[ -e $dir ]]; then
+    if ! grep -q '"author": "Olikub"' "$dir/manifest.json" 2>/dev/null; then
+      printf 'Leaving existing theme in place: %s\n' "$dir" >&2
+      return 0
+    fi
+  fi
+
+  mkdir -p "$dir" || {
+    printf 'Cannot create %s\n' "$dir" >&2
+    return 1
+  }
+
+  cat >"$dir/manifest.json" <<'EOF'
+{
+  "name": "Olikub",
+  "version": "1.0.0",
+  "minAppVersion": "0.16.0",
+  "description": "Automatically follows your current Olikub system theme",
+  "author": "Olikub",
+  "authorUrl": "https://github.com/olipet284/olikub"
+}
+EOF
+
+  cp "$OLIKUB_OBSIDIAN_CSS" "$dir/theme.css" || {
+    printf 'Cannot write %s\n' "$dir/theme.css" >&2
+    return 1
+  }
+}
+
 # Point a vault's appearance at the Olikub theme without disturbing its other
 # settings. Skipped while Obsidian runs, since it would rewrite the file on
 # exit.
@@ -91,33 +115,6 @@ olikub_obsidian_select() {
   fi
 }
 
-# Link the shared theme into a vault. A directory or symlink Olikub did not
-# create is left alone.
-olikub_obsidian_link() {
-  local vault=$1 themes="$1/.obsidian/themes" link="$1/.obsidian/themes/Olikub"
-
-  mkdir -p "$themes" || return 1
-
-  if [[ -L $link ]]; then
-    if [[ "$(readlink "$link")" == "$OBSIDIAN_THEME_DIR" ]]; then
-      return 0
-    fi
-    printf 'Leaving existing theme in place: %s\n' "$link" >&2
-    return 0
-  elif [[ -e $link ]]; then
-    printf 'Leaving existing theme in place: %s\n' "$link" >&2
-    return 0
-  fi
-
-  if ln -s "$OBSIDIAN_THEME_DIR" "$link"; then
-    return 0
-  fi
-
-  # Filesystems that reject symlinks still get a working copy of the theme.
-  mkdir -p "$link" && cp "$OBSIDIAN_THEME_MANIFEST" "$link/manifest.json" &&
-    cp "$OBSIDIAN_THEME_CSS" "$link/theme.css"
-}
-
 olikub_obsidian_running() {
   command -v pgrep &>/dev/null && pgrep -x obsidian &>/dev/null
 }
@@ -128,13 +125,13 @@ olikub_obsidian_running && OBSIDIAN_RUNNING=true
 OBSIDIAN_THEMED=0
 while IFS= read -r vault; do
   [[ -d $vault/.obsidian ]] || continue
-  olikub_obsidian_link "$vault" || continue
+  olikub_obsidian_theme "$vault" || continue
   $OBSIDIAN_RUNNING || olikub_obsidian_select "$vault"
   OBSIDIAN_THEMED=$((OBSIDIAN_THEMED + 1))
 done < <(olikub_obsidian_vaults)
 
 if [[ $OBSIDIAN_THEMED -gt 0 && $OBSIDIAN_RUNNING == true ]]; then
-  printf 'Obsidian is running; select the "Olikub" theme under Appearance > Themes.\n'
+  printf 'Obsidian is running; the theme is written but pick "Olikub" under Appearance > Themes if it is not selected.\n'
 fi
 
-unset -f olikub_obsidian_vaults olikub_obsidian_select olikub_obsidian_link olikub_obsidian_running
+unset -f olikub_obsidian_vaults olikub_obsidian_theme olikub_obsidian_select olikub_obsidian_running
