@@ -34,6 +34,7 @@ if [ -n "$THEME" ] && [ "$THEME" != "<<-back" ]; then
 
   source "$OLIKUB_PATH/themes/$THEME/ghostty.sh"
   source "$OLIKUB_PATH/themes/$THEME/herdr.sh"
+  source "$OLIKUB_PATH/themes/$THEME/opencode.sh"
   source "$OLIKUB_PATH/themes/$THEME/gnome.sh"
   source "$OLIKUB_PATH/themes/$THEME/tophat.sh"
   source "$OLIKUB_PATH/themes/$THEME/vscode.sh"

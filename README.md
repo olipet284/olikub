@@ -108,6 +108,11 @@ a matching herdr built-in uses it; the rest fall back to `terminal`, which
 follows the Ghostty palette. The result is applied with
 `herdr server reload-config`.
 
+OpenCode 2 reads its theme from the global CLI config, so `olikub theme` sets
+`theme.name` in `~/.config/opencode/cli.json` and leaves the rest of the file
+(plugins, keybinds) alone. A theme with a matching OpenCode built-in uses it; the
+rest fall back to `system`, which follows the terminal palette.
+
 Obsidian follows the Olikub theme through a single theme named `Olikub`. Each
 switch copies the active theme's CSS to
 `${XDG_STATE_HOME:-$HOME/.local/state}/olikub/obsidian/` and links that
