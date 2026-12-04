@@ -114,13 +114,12 @@ OpenCode 2 reads its theme from the global CLI config, so `olikub theme` sets
 rest fall back to `system`, which follows the terminal palette.
 
 Obsidian follows the Olikub theme through a single theme named `Olikub`. Each
-switch copies the active theme's CSS to
-`${XDG_STATE_HOME:-$HOME/.local/state}/olikub/obsidian/` and links that
-directory into every vault at `.obsidian/themes/Olikub`, so the theme is defined
-once and shared. Vaults are read from `~/.config/obsidian/obsidian.json`; list
-extra vaults, one path per line, in `~/.config/olikub/obsidian-vaults`. Olikub
-also points each vault's appearance at the theme, so no manual selection is
-needed. If Obsidian is running when the theme changes, pick `Olikub` once under
+switch writes the active theme's CSS into `Olikub` inside every vault at
+`.obsidian/themes/Olikub`, so Obsidian reloads it without a restart. Vaults are
+read from `~/.config/obsidian/obsidian.json`; list extra vaults, one path per
+line, in `~/.config/olikub/obsidian-vaults`. Olikub also points each vault's
+appearance at the theme, so no manual selection is needed. If Obsidian is
+running when a vault is themed for the first time, pick `Olikub` once under
 Appearance > Themes, since Obsidian would otherwise overwrite the setting on
 exit.
 

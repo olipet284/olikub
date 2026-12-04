@@ -33,7 +33,8 @@ run() {
 # Obsidian absent: nothing is created.
 mkdir -p "$tmp/absent-home"
 run "$tmp/absent-home" "$tmp/restricted"
-[[ ! -e "$tmp/absent-home/.local/state/olikub/obsidian" ]]
+[[ ! -e "$tmp/absent-home/.config/obsidian" ]]
+[[ ! -e "$tmp/absent-home/.local/state/olikub" ]]
 
 # Registry and config file vaults, with duplicates and ~ expansion.
 home="$tmp/home"
@@ -59,24 +60,37 @@ printf '%s\n' '{"cssTheme":"Omarchy","theme":"system"}' > "$home/vaults/two/.obs
 mkdir -p "$home/vaults/one/.obsidian/themes/Olikub"
 printf '%s\n' 'user theme' > "$home/vaults/one/.obsidian/themes/Olikub/theme.css"
 
+# A theme Olikub created on an earlier run is refreshed in place.
+mkdir -p "$home/vaults/three/.obsidian/themes/Olikub"
+cat > "$home/vaults/three/.obsidian/themes/Olikub/manifest.json" <<'JSON'
+{
+  "name": "Olikub",
+  "author": "Olikub"
+}
+JSON
+printf '%s\n' 'stale theme' > "$home/vaults/three/.obsidian/themes/Olikub/theme.css"
+
+# A vault linked to the old shared theme is migrated to a real directory.
+mkdir -p "$home/.local/state/olikub/obsidian" "$home/vaults/four/.obsidian/themes"
+ln -s "$home/.local/state/olikub/obsidian" "$home/vaults/four/.obsidian/themes/Olikub"
+
 # A vault listed but never opened by Obsidian is skipped.
 mkdir -p "$home/vaults/not-a-vault"
 printf '%s\n' "$home/vaults/not-a-vault" >> "$home/.config/olikub/obsidian-vaults"
 
 run "$home" "$tmp/bin:/usr/bin:/bin"
 
-shared="$home/.local/state/olikub/obsidian"
-grep -F '"name": "Olikub"' "$shared/manifest.json" >/dev/null
-cmp "$tmp/fixture.css" "$shared/theme.css"
-
-# Vault one had a real theme dir: left alone, not replaced by a symlink.
+# Vault one had a real theme dir Olikub did not create: left alone.
 [[ -d "$home/vaults/one/.obsidian/themes/Olikub" && ! -L "$home/vaults/one/.obsidian/themes/Olikub" ]]
 grep -Fx 'user theme' "$home/vaults/one/.obsidian/themes/Olikub/theme.css" >/dev/null
+[[ ! -e "$home/vaults/one/.obsidian/themes/Olikub/manifest.json" ]]
 
+# Vaults two, three and four get a real directory with the theme written in.
 for name in two three four; do
   link="$home/vaults/$name/.obsidian/themes/Olikub"
-  [[ -L "$link" ]]
-  [[ "$(readlink "$link")" == "$shared" ]]
+  [[ -d "$link" && ! -L "$link" ]]
+  grep -F '"name": "Olikub"' "$link/manifest.json" >/dev/null
+  cmp "$tmp/fixture.css" "$link/theme.css"
 done
 
 # cssTheme set where missing, and replaced without losing other keys.
@@ -87,11 +101,12 @@ grep -F '"cssTheme": "Olikub"' "$home/vaults/three/.obsidian/appearance.json" >/
 # The unopened directory is not themed.
 [[ ! -e "$home/vaults/not-a-vault/.obsidian/themes/Olikub" ]]
 
-# Switching theme rewrites the shared CSS only.
+# Switching theme rewrites the theme inside each vault.
 printf '%s\n' '/* second fixture */' > "$tmp/second.css"
 HOME="$home" OLIKUB_OBSIDIAN_CSS="$tmp/second.css" PATH="$tmp/bin:/usr/bin:/bin" \
   /bin/bash -c 'source "$1/themes/set-obsidian-theme.sh"' _ "$root" >/dev/null
-cmp "$tmp/second.css" "$shared/theme.css"
+cmp "$tmp/second.css" "$home/vaults/two/.obsidian/themes/Olikub/theme.css"
+cmp "$tmp/second.css" "$home/vaults/four/.obsidian/themes/Olikub/theme.css"
 
 # Obsidian running: theme files update, appearance is left alone.
 run_home="$tmp/running-home"
@@ -99,8 +114,18 @@ mkdir -p "$run_home/.config/obsidian" "$run_home/vaults/six/.obsidian"
 printf '%s\n' "{\"vaults\":{\"a\":{\"path\":\"$run_home/vaults/six\",\"ts\":1}}}" \
   > "$run_home/.config/obsidian/obsidian.json"
 output=$(run "$run_home" "$tmp/running-bin:/usr/bin:/bin")
-[[ -L "$run_home/vaults/six/.obsidian/themes/Olikub" ]]
+[[ -d "$run_home/vaults/six/.obsidian/themes/Olikub" ]]
+cmp "$tmp/fixture.css" "$run_home/vaults/six/.obsidian/themes/Olikub/theme.css"
 [[ ! -e "$run_home/vaults/six/.obsidian/appearance.json" ]]
 grep -F 'Obsidian is running' <<<"$output" >/dev/null
+
+# A user's own symlink is not replaced.
+link_home="$tmp/link-home"
+mkdir -p "$link_home/.config/obsidian" "$link_home/vaults/seven/.obsidian/themes" "$tmp/elsewhere"
+printf '%s\n' "{\"vaults\":{\"a\":{\"path\":\"$link_home/vaults/seven\",\"ts\":1}}}" \
+  > "$link_home/.config/obsidian/obsidian.json"
+ln -s "$tmp/elsewhere" "$link_home/vaults/seven/.obsidian/themes/Olikub"
+run "$link_home" "$tmp/bin:/usr/bin:/bin" >/dev/null
+[[ -L "$link_home/vaults/seven/.obsidian/themes/Olikub" ]]
 
 echo 'Obsidian theme checks passed.'
