@@ -88,6 +88,12 @@ Existing installations keep their current hotkeys file. Re-run
 `install/desktop/set-gnome-hotkeys.sh` (or the installer) to pick up the
 wallpaper shortcut.
 
+Ghostty does not watch its configuration, so `olikub theme` writes the active
+theme to `~/.config/ghostty/olikub-theme-override.ghostty` and then asks the
+running instance to reload it, so every window follows without pressing
+Ctrl+Shift+,. The user's own Ghostty config is left alone and pulls the
+override in with `config-file = ?olikub-theme-override.ghostty`.
+
 Btop uses the
 stable `olikub` theme name; changing palettes replaces
 `~/.config/btop/themes/olikub.theme` without rewriting the rest of
