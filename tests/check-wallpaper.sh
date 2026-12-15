@@ -17,11 +17,17 @@ cp "$root/themes/assets/ubuntu-wallpaper.svg.template" "$olikub/themes/assets/"
 cp -R "$root/themes/tokyo-night" "$olikub/themes/tokyo-night"
 cp -R "$root/themes/nord" "$olikub/themes/nord"
 
+# Shipped wallpapers change over time, so drop them and check the cycling
+# against fixtures only.
+rm -rf "$olikub/themes/tokyo-night/wallpapers" "$olikub/themes/nord/wallpapers"
+mkdir -p "$olikub/themes/tokyo-night/wallpapers" "$olikub/themes/nord/wallpapers"
+
 # Extra wallpapers sorted by name; non-images must be ignored.
 printf 'a' >"$olikub/themes/tokyo-night/wallpapers/aa.jpg"
 printf 'b' >"$olikub/themes/tokyo-night/wallpapers/bb spaced.png"
 printf 'c' >"$olikub/themes/tokyo-night/wallpapers/cc.webp"
 printf 'ignore' >"$olikub/themes/tokyo-night/wallpapers/notes.txt"
+printf 'd' >"$olikub/themes/nord/wallpapers/nn.png"
 
 cat >"$tmp/bin/gsettings" <<'MOCK'
 #!/usr/bin/env bash
@@ -58,9 +64,6 @@ run next >/dev/null
 [[ $(cat "$state/olikub/wallpaper-index") == "1" ]]
 
 run next >/dev/null
-[[ "$(applied)" == "$data/backgrounds/olikub-tokyo-night-background.jpg" ]]
-
-run next >/dev/null
 [[ "$(applied)" == "$data/backgrounds/olikub-tokyo-night-bb spaced.png" ]]
 
 run next >/dev/null
@@ -82,7 +85,7 @@ run apply nord >/dev/null
 grep -F "fill=\"#2e3440\"" "$data/backgrounds/olikub-nord-ubuntu.svg" >/dev/null
 grep -F "fill=\"#88c0d0\"" "$data/backgrounds/olikub-nord-ubuntu.svg" >/dev/null
 run next >/dev/null
-[[ "$(applied)" == "$data/backgrounds/olikub-nord-background.png" ]]
+[[ "$(applied)" == "$data/backgrounds/olikub-nord-nn.png" ]]
 
 # Generating all themes writes one wallpaper each.
 [[ $(run generate all | wc -l) -eq 2 ]]
